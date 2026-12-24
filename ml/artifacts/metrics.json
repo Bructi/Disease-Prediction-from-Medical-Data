@@ -1,0 +1,1448 @@
+{
+  "generated_at": "2026-12-24T12:24:14.836471+00:00",
+  "random_state": 42,
+  "test_size": 0.2,
+  "cv_folds": 5,
+  "algorithms": {
+    "svm": {
+      "name": "Support Vector Machine (RBF)",
+      "short_name": "SVM",
+      "family": "Kernel Margin Classifier"
+    },
+    "logistic_regression": {
+      "name": "Logistic Regression",
+      "short_name": "Logistic Regression",
+      "family": "Linear Probabilistic Model"
+    },
+    "random_forest": {
+      "name": "Random Forest",
+      "short_name": "Random Forest",
+      "family": "Bagged Decision Trees"
+    },
+    "xgboost": {
+      "name": "XGBoost",
+      "short_name": "XGBoost",
+      "family": "Gradient Boosted Trees"
+    }
+  },
+  "diseases": {
+    "heart": {
+      "id": "heart",
+      "name": "Heart Disease (UCI Cleveland)",
+      "source": "UCI Machine Learning Repository \u2014 Heart Disease",
+      "description": "Predicts presence of coronary heart disease from 13 clinical, symptom, ECG, and blood test features.",
+      "positive_label": "Heart Disease Risk Detected",
+      "negative_label": "No Heart Disease Indicated",
+      "sample_count": 303,
+      "train_count": 242,
+      "test_count": 61,
+      "feature_count": 13,
+      "positive_rate": 0.4587,
+      "best_algorithm": "random_forest",
+      "feature_specs": [
+        {
+          "name": "age",
+          "label": "Age",
+          "unit": "years",
+          "group": "Demographics",
+          "description": "Patient age in years",
+          "min": 18,
+          "max": 100,
+          "step": 1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "sex",
+          "label": "Biological Sex",
+          "unit": "",
+          "group": "Demographics",
+          "description": "0 = Female, 1 = Male",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "type": "select",
+          "options": [
+            {
+              "value": 0,
+              "label": "Female (0)"
+            },
+            {
+              "value": 1,
+              "label": "Male (1)"
+            }
+          ]
+        },
+        {
+          "name": "cp",
+          "label": "Chest Pain Type",
+          "unit": "",
+          "group": "Symptoms",
+          "description": "1: Typical angina, 2: Atypical angina, 3: Non-anginal, 4: Asymptomatic",
+          "min": 1,
+          "max": 4,
+          "step": 1,
+          "type": "select",
+          "options": [
+            {
+              "value": 1,
+              "label": "Typical angina (1)"
+            },
+            {
+              "value": 2,
+              "label": "Atypical angina (2)"
+            },
+            {
+              "value": 3,
+              "label": "Non-anginal pain (3)"
+            },
+            {
+              "value": 4,
+              "label": "Asymptomatic (4)"
+            }
+          ]
+        },
+        {
+          "name": "trestbps",
+          "label": "Resting Blood Pressure",
+          "unit": "mm Hg",
+          "group": "Vitals",
+          "description": "Resting systolic blood pressure on admission",
+          "min": 70,
+          "max": 240,
+          "step": 1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "chol",
+          "label": "Serum Cholesterol",
+          "unit": "mg/dL",
+          "group": "Blood Tests",
+          "description": "Total serum cholesterol",
+          "min": 100,
+          "max": 600,
+          "step": 1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "fbs",
+          "label": "Fasting Blood Sugar > 120 mg/dL",
+          "unit": "",
+          "group": "Blood Tests",
+          "description": "1 if fasting blood sugar > 120 mg/dL else 0",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "type": "select",
+          "options": [
+            {
+              "value": 0,
+              "label": "<= 120 mg/dL (0)"
+            },
+            {
+              "value": 1,
+              "label": "> 120 mg/dL (1)"
+            }
+          ]
+        },
+        {
+          "name": "restecg",
+          "label": "Resting ECG",
+          "unit": "",
+          "group": "Diagnostics",
+          "description": "0: Normal, 1: ST-T wave abnormality, 2: Left ventricular hypertrophy",
+          "min": 0,
+          "max": 2,
+          "step": 1,
+          "type": "select",
+          "options": [
+            {
+              "value": 0,
+              "label": "Normal (0)"
+            },
+            {
+              "value": 1,
+              "label": "ST-T abnormality (1)"
+            },
+            {
+              "value": 2,
+              "label": "LV hypertrophy (2)"
+            }
+          ]
+        },
+        {
+          "name": "thalach",
+          "label": "Max Heart Rate Achieved",
+          "unit": "bpm",
+          "group": "Vitals",
+          "description": "Maximum heart rate during exercise stress test",
+          "min": 60,
+          "max": 220,
+          "step": 1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "exang",
+          "label": "Exercise-Induced Angina",
+          "unit": "",
+          "group": "Symptoms",
+          "description": "1 = Yes, 0 = No",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "type": "select",
+          "options": [
+            {
+              "value": 0,
+              "label": "No (0)"
+            },
+            {
+              "value": 1,
+              "label": "Yes (1)"
+            }
+          ]
+        },
+        {
+          "name": "oldpeak",
+          "label": "ST Depression (Oldpeak)",
+          "unit": "mm",
+          "group": "Diagnostics",
+          "description": "ST depression induced by exercise relative to rest",
+          "min": 0.0,
+          "max": 7.0,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "slope",
+          "label": "Peak Exercise ST Slope",
+          "unit": "",
+          "group": "Diagnostics",
+          "description": "1: Upsloping, 2: Flat, 3: Downsloping",
+          "min": 1,
+          "max": 3,
+          "step": 1,
+          "type": "select",
+          "options": [
+            {
+              "value": 1,
+              "label": "Upsloping (1)"
+            },
+            {
+              "value": 2,
+              "label": "Flat (2)"
+            },
+            {
+              "value": 3,
+              "label": "Downsloping (3)"
+            }
+          ]
+        },
+        {
+          "name": "ca",
+          "label": "Major Vessels Colored (Fluoroscopy)",
+          "unit": "count",
+          "group": "Diagnostics",
+          "description": "Number of major vessels (0\u20133) colored by fluoroscopy",
+          "min": 0,
+          "max": 3,
+          "step": 1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "thal",
+          "label": "Thalassemia",
+          "unit": "",
+          "group": "Diagnostics",
+          "description": "3: Normal, 6: Fixed defect, 7: Reversible defect",
+          "min": 3,
+          "max": 7,
+          "step": 1,
+          "type": "select",
+          "options": [
+            {
+              "value": 3,
+              "label": "Normal (3)"
+            },
+            {
+              "value": 6,
+              "label": "Fixed defect (6)"
+            },
+            {
+              "value": 7,
+              "label": "Reversible defect (7)"
+            }
+          ]
+        }
+      ],
+      "feature_stats": {
+        "age": {
+          "mean": 54.5496,
+          "std": 8.997,
+          "median": 56.0
+        },
+        "sex": {
+          "mean": 0.6818,
+          "std": 0.4667,
+          "median": 1.0
+        },
+        "cp": {
+          "mean": 3.1529,
+          "std": 0.9755,
+          "median": 3.0
+        },
+        "trestbps": {
+          "mean": 130.9587,
+          "std": 17.6226,
+          "median": 130.0
+        },
+        "chol": {
+          "mean": 249.8388,
+          "std": 52.8469,
+          "median": 244.5
+        },
+        "fbs": {
+          "mean": 0.1446,
+          "std": 0.3525,
+          "median": 0.0
+        },
+        "restecg": {
+          "mean": 0.9793,
+          "std": 0.9998,
+          "median": 0.0
+        },
+        "thalach": {
+          "mean": 149.9628,
+          "std": 22.6864,
+          "median": 153.5
+        },
+        "exang": {
+          "mean": 0.3264,
+          "std": 0.4699,
+          "median": 0.0
+        },
+        "oldpeak": {
+          "mean": 0.9992,
+          "std": 1.1229,
+          "median": 0.8
+        },
+        "slope": {
+          "mean": 1.5868,
+          "std": 0.6134,
+          "median": 2.0
+        },
+        "ca": {
+          "mean": 0.61,
+          "std": 0.8835,
+          "median": 0.0
+        },
+        "thal": {
+          "mean": 4.7137,
+          "std": 1.9486,
+          "median": 3.0
+        }
+      },
+      "presets": {
+        "normal": {
+          "age": 52,
+          "sex": 1,
+          "cp": 3,
+          "trestbps": 129,
+          "chol": 240,
+          "fbs": 0,
+          "restecg": 0,
+          "thalach": 161,
+          "exang": 0,
+          "oldpeak": 0.2,
+          "slope": 1,
+          "ca": 0,
+          "thal": 3
+        },
+        "high_risk": {
+          "age": 58,
+          "sex": 1,
+          "cp": 4,
+          "trestbps": 130,
+          "chol": 254,
+          "fbs": 0,
+          "restecg": 2,
+          "thalach": 142,
+          "exang": 1,
+          "oldpeak": 1.2,
+          "slope": 2,
+          "ca": 1,
+          "thal": 7
+        }
+      },
+      "models": {
+        "svm": {
+          "algorithm": "svm",
+          "name": "Support Vector Machine (RBF)",
+          "short_name": "SVM",
+          "accuracy": 0.8525,
+          "precision": 0.8065,
+          "recall": 0.8929,
+          "f1": 0.8475,
+          "roc_auc": 0.9437,
+          "cv_roc_auc_mean": 0.8832,
+          "cv_roc_auc_std": 0.0244,
+          "cv_f1_mean": 0.793,
+          "cv_f1_std": 0.0445,
+          "confusion_matrix": [
+            [
+              27,
+              6
+            ],
+            [
+              3,
+              25
+            ]
+          ]
+        },
+        "logistic_regression": {
+          "algorithm": "logistic_regression",
+          "name": "Logistic Regression",
+          "short_name": "Logistic Regression",
+          "accuracy": 0.8689,
+          "precision": 0.8125,
+          "recall": 0.9286,
+          "f1": 0.8667,
+          "roc_auc": 0.9513,
+          "cv_roc_auc_mean": 0.896,
+          "cv_roc_auc_std": 0.0148,
+          "cv_f1_mean": 0.8007,
+          "cv_f1_std": 0.026,
+          "confusion_matrix": [
+            [
+              27,
+              6
+            ],
+            [
+              2,
+              26
+            ]
+          ]
+        },
+        "random_forest": {
+          "algorithm": "random_forest",
+          "name": "Random Forest",
+          "short_name": "Random Forest",
+          "accuracy": 0.8852,
+          "precision": 0.8387,
+          "recall": 0.9286,
+          "f1": 0.8814,
+          "roc_auc": 0.9524,
+          "cv_roc_auc_mean": 0.886,
+          "cv_roc_auc_std": 0.0302,
+          "cv_f1_mean": 0.7826,
+          "cv_f1_std": 0.0172,
+          "confusion_matrix": [
+            [
+              28,
+              5
+            ],
+            [
+              2,
+              26
+            ]
+          ]
+        },
+        "xgboost": {
+          "algorithm": "xgboost",
+          "name": "XGBoost",
+          "short_name": "XGBoost",
+          "accuracy": 0.8852,
+          "precision": 0.8182,
+          "recall": 0.9643,
+          "f1": 0.8852,
+          "roc_auc": 0.9448,
+          "cv_roc_auc_mean": 0.8651,
+          "cv_roc_auc_std": 0.0213,
+          "cv_f1_mean": 0.7685,
+          "cv_f1_std": 0.0386,
+          "confusion_matrix": [
+            [
+              27,
+              6
+            ],
+            [
+              1,
+              27
+            ]
+          ]
+        }
+      }
+    },
+    "diabetes": {
+      "id": "diabetes",
+      "name": "Diabetes (Pima Indians / UCI)",
+      "source": "UCI / NIDDK Pima Indians Diabetes Dataset",
+      "description": "Predicts Type 2 diabetes onset from 8 diagnostic measurements including glucose, insulin, BMI, and age.",
+      "positive_label": "Diabetes Risk Detected",
+      "negative_label": "No Diabetes Indicated",
+      "sample_count": 768,
+      "train_count": 614,
+      "test_count": 154,
+      "feature_count": 8,
+      "positive_rate": 0.349,
+      "best_algorithm": "xgboost",
+      "feature_specs": [
+        {
+          "name": "pregnancies",
+          "label": "Pregnancies",
+          "unit": "count",
+          "group": "History",
+          "description": "Number of times pregnant",
+          "min": 0,
+          "max": 20,
+          "step": 1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "glucose",
+          "label": "Plasma Glucose (2h OGTT)",
+          "unit": "mg/dL",
+          "group": "Blood Tests",
+          "description": "Plasma glucose concentration at 2 hours in oral glucose tolerance test",
+          "min": 40,
+          "max": 250,
+          "step": 1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "blood_pressure",
+          "label": "Diastolic Blood Pressure",
+          "unit": "mm Hg",
+          "group": "Vitals",
+          "description": "Diastolic blood pressure",
+          "min": 24,
+          "max": 140,
+          "step": 1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "skin_thickness",
+          "label": "Triceps Skinfold Thickness",
+          "unit": "mm",
+          "group": "Anthropometrics",
+          "description": "Triceps skinfold thickness",
+          "min": 5,
+          "max": 100,
+          "step": 1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "insulin",
+          "label": "2-Hour Serum Insulin",
+          "unit": "mu U/ml",
+          "group": "Blood Tests",
+          "description": "2-hour serum insulin level",
+          "min": 10,
+          "max": 900,
+          "step": 1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "bmi",
+          "label": "Body Mass Index (BMI)",
+          "unit": "kg/m\u00b2",
+          "group": "Anthropometrics",
+          "description": "Weight in kg / (height in m)\u00b2",
+          "min": 12.0,
+          "max": 70.0,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "diabetes_pedigree_function",
+          "label": "Diabetes Pedigree Function",
+          "unit": "score",
+          "group": "History",
+          "description": "Genetic/familial diabetes likelihood score",
+          "min": 0.05,
+          "max": 2.5,
+          "step": 0.01,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "age",
+          "label": "Age",
+          "unit": "years",
+          "group": "Demographics",
+          "description": "Patient age in years",
+          "min": 18,
+          "max": 100,
+          "step": 1,
+          "type": "number",
+          "options": []
+        }
+      ],
+      "feature_stats": {
+        "pregnancies": {
+          "mean": 3.8192,
+          "std": 3.3141,
+          "median": 3.0
+        },
+        "glucose": {
+          "mean": 121.7016,
+          "std": 30.0998,
+          "median": 117.0
+        },
+        "blood_pressure": {
+          "mean": 72.1455,
+          "std": 12.5121,
+          "median": 72.0
+        },
+        "skin_thickness": {
+          "mean": 29.0592,
+          "std": 10.5192,
+          "median": 29.0
+        },
+        "insulin": {
+          "mean": 149.0772,
+          "std": 107.2347,
+          "median": 125.0
+        },
+        "bmi": {
+          "mean": 32.4489,
+          "std": 6.8748,
+          "median": 32.4
+        },
+        "diabetes_pedigree_function": {
+          "mean": 0.4774,
+          "std": 0.3303,
+          "median": 0.3825
+        },
+        "age": {
+          "mean": 33.3664,
+          "std": 11.8334,
+          "median": 29.0
+        }
+      },
+      "presets": {
+        "normal": {
+          "pregnancies": 2,
+          "glucose": 108,
+          "blood_pressure": 70,
+          "skin_thickness": 27,
+          "insulin": 100,
+          "bmi": 30.1,
+          "diabetes_pedigree_function": 0.34,
+          "age": 27
+        },
+        "high_risk": {
+          "pregnancies": 4,
+          "glucose": 142,
+          "blood_pressure": 76,
+          "skin_thickness": 33,
+          "insulin": 168,
+          "bmi": 34.3,
+          "diabetes_pedigree_function": 0.46,
+          "age": 36
+        }
+      },
+      "models": {
+        "svm": {
+          "algorithm": "svm",
+          "name": "Support Vector Machine (RBF)",
+          "short_name": "SVM",
+          "accuracy": 0.7403,
+          "precision": 0.6522,
+          "recall": 0.5556,
+          "f1": 0.6,
+          "roc_auc": 0.7964,
+          "cv_roc_auc_mean": 0.8333,
+          "cv_roc_auc_std": 0.0228,
+          "cv_f1_mean": 0.6485,
+          "cv_f1_std": 0.0187,
+          "confusion_matrix": [
+            [
+              84,
+              16
+            ],
+            [
+              24,
+              30
+            ]
+          ]
+        },
+        "logistic_regression": {
+          "algorithm": "logistic_regression",
+          "name": "Logistic Regression",
+          "short_name": "Logistic Regression",
+          "accuracy": 0.7078,
+          "precision": 0.6,
+          "recall": 0.5,
+          "f1": 0.5455,
+          "roc_auc": 0.813,
+          "cv_roc_auc_mean": 0.8434,
+          "cv_roc_auc_std": 0.0185,
+          "cv_f1_mean": 0.6545,
+          "cv_f1_std": 0.0244,
+          "confusion_matrix": [
+            [
+              82,
+              18
+            ],
+            [
+              27,
+              27
+            ]
+          ]
+        },
+        "random_forest": {
+          "algorithm": "random_forest",
+          "name": "Random Forest",
+          "short_name": "Random Forest",
+          "accuracy": 0.7468,
+          "precision": 0.6744,
+          "recall": 0.537,
+          "f1": 0.5979,
+          "roc_auc": 0.8139,
+          "cv_roc_auc_mean": 0.8282,
+          "cv_roc_auc_std": 0.024,
+          "cv_f1_mean": 0.64,
+          "cv_f1_std": 0.0241,
+          "confusion_matrix": [
+            [
+              86,
+              14
+            ],
+            [
+              25,
+              29
+            ]
+          ]
+        },
+        "xgboost": {
+          "algorithm": "xgboost",
+          "name": "XGBoost",
+          "short_name": "XGBoost",
+          "accuracy": 0.7597,
+          "precision": 0.6604,
+          "recall": 0.6481,
+          "f1": 0.6542,
+          "roc_auc": 0.8302,
+          "cv_roc_auc_mean": 0.8101,
+          "cv_roc_auc_std": 0.027,
+          "cv_f1_mean": 0.619,
+          "cv_f1_std": 0.0271,
+          "confusion_matrix": [
+            [
+              82,
+              18
+            ],
+            [
+              19,
+              35
+            ]
+          ]
+        }
+      }
+    },
+    "breast_cancer": {
+      "id": "breast_cancer",
+      "name": "Breast Cancer (UCI Wisconsin Diagnostic)",
+      "source": "UCI Machine Learning Repository \u2014 Breast Cancer Wisconsin (Diagnostic)",
+      "description": "Predicts malignancy from 30 digitized fine-needle aspirate (FNA) cell nucleus measurements.",
+      "positive_label": "Malignant Tumor Risk",
+      "negative_label": "Benign Profile",
+      "sample_count": 569,
+      "train_count": 455,
+      "test_count": 114,
+      "feature_count": 30,
+      "positive_rate": 0.3726,
+      "best_algorithm": "logistic_regression",
+      "feature_specs": [
+        {
+          "name": "mean_radius",
+          "label": "Mean Radius",
+          "unit": "",
+          "group": "Mean",
+          "description": "FNA cell nuclei measurement: mean radius",
+          "min": 2.7552,
+          "max": 32.3358,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "mean_texture",
+          "label": "Mean Texture",
+          "unit": "",
+          "group": "Mean",
+          "description": "FNA cell nuclei measurement: mean texture",
+          "min": 3.796,
+          "max": 45.194,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "mean_perimeter",
+          "label": "Mean Perimeter",
+          "unit": "",
+          "group": "Mean",
+          "description": "FNA cell nuclei measurement: mean perimeter",
+          "min": 14.848,
+          "max": 217.442,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "mean_area",
+          "label": "Mean Area",
+          "unit": "",
+          "group": "Mean",
+          "description": "FNA cell nuclei measurement: mean area",
+          "min": 0.0,
+          "max": 2972.5,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "mean_smoothness",
+          "label": "Mean Smoothness",
+          "unit": "",
+          "group": "Mean",
+          "description": "FNA cell nuclei measurement: mean smoothness",
+          "min": 0.0305,
+          "max": 0.1856,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "mean_compactness",
+          "label": "Mean Compactness",
+          "unit": "",
+          "group": "Mean",
+          "description": "FNA cell nuclei measurement: mean compactness",
+          "min": 0.0,
+          "max": 0.4106,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "mean_concavity",
+          "label": "Mean Concavity",
+          "unit": "",
+          "group": "Mean",
+          "description": "FNA cell nuclei measurement: mean concavity",
+          "min": 0.0,
+          "max": 0.5122,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "mean_concave_points",
+          "label": "Mean Concave Points",
+          "unit": "",
+          "group": "Mean",
+          "description": "FNA cell nuclei measurement: mean concave points",
+          "min": 0.0,
+          "max": 0.2414,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "mean_symmetry",
+          "label": "Mean Symmetry",
+          "unit": "",
+          "group": "Mean",
+          "description": "FNA cell nuclei measurement: mean symmetry",
+          "min": 0.0664,
+          "max": 0.3436,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "mean_fractal_dimension",
+          "label": "Mean Fractal Dimension",
+          "unit": "",
+          "group": "Mean",
+          "description": "FNA cell nuclei measurement: mean fractal dimension",
+          "min": 0.0405,
+          "max": 0.1069,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "radius_error",
+          "label": "Radius Error",
+          "unit": "",
+          "group": "Standard Error",
+          "description": "FNA cell nuclei measurement: radius error",
+          "min": 0.0,
+          "max": 3.4253,
+          "step": 0.01,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "texture_error",
+          "label": "Texture Error",
+          "unit": "",
+          "group": "Standard Error",
+          "description": "FNA cell nuclei measurement: texture error",
+          "min": 0.0,
+          "max": 5.79,
+          "step": 0.01,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "perimeter_error",
+          "label": "Perimeter Error",
+          "unit": "",
+          "group": "Standard Error",
+          "description": "FNA cell nuclei measurement: perimeter error",
+          "min": 0.0,
+          "max": 26.2246,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "area_error",
+          "label": "Area Error",
+          "unit": "",
+          "group": "Standard Error",
+          "description": "FNA cell nuclei measurement: area error",
+          "min": 0.0,
+          "max": 649.2796,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "smoothness_error",
+          "label": "Smoothness Error",
+          "unit": "",
+          "group": "Standard Error",
+          "description": "FNA cell nuclei measurement: smoothness error",
+          "min": 0.0,
+          "max": 0.037,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "compactness_error",
+          "label": "Compactness Error",
+          "unit": "",
+          "group": "Standard Error",
+          "description": "FNA cell nuclei measurement: compactness error",
+          "min": 0.0,
+          "max": 0.162,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "concavity_error",
+          "label": "Concavity Error",
+          "unit": "",
+          "group": "Standard Error",
+          "description": "FNA cell nuclei measurement: concavity error",
+          "min": 0.0,
+          "max": 0.4752,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "concave_points_error",
+          "label": "Concave Points Error",
+          "unit": "",
+          "group": "Standard Error",
+          "description": "FNA cell nuclei measurement: concave points error",
+          "min": 0.0,
+          "max": 0.0633,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "symmetry_error",
+          "label": "Symmetry Error",
+          "unit": "",
+          "group": "Standard Error",
+          "description": "FNA cell nuclei measurement: symmetry error",
+          "min": 0.0,
+          "max": 0.0932,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "fractal_dimension_error",
+          "label": "Fractal Dimension Error",
+          "unit": "",
+          "group": "Standard Error",
+          "description": "FNA cell nuclei measurement: fractal dimension error",
+          "min": 0.0,
+          "max": 0.0356,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "worst_radius",
+          "label": "Worst Radius",
+          "unit": "",
+          "group": "Worst",
+          "description": "FNA cell nuclei measurement: worst radius",
+          "min": 2.308,
+          "max": 41.662,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "worst_texture",
+          "label": "Worst Texture",
+          "unit": "",
+          "group": "Worst",
+          "description": "FNA cell nuclei measurement: worst texture",
+          "min": 4.516,
+          "max": 57.044,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "worst_perimeter",
+          "label": "Worst Perimeter",
+          "unit": "",
+          "group": "Worst",
+          "description": "FNA cell nuclei measurement: worst perimeter",
+          "min": 10.252,
+          "max": 291.358,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "worst_area",
+          "label": "Worst Area",
+          "unit": "",
+          "group": "Worst",
+          "description": "FNA cell nuclei measurement: worst area",
+          "min": 0.0,
+          "max": 5067.76,
+          "step": 0.1,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "worst_smoothness",
+          "label": "Worst Smoothness",
+          "unit": "",
+          "group": "Worst",
+          "description": "FNA cell nuclei measurement: worst smoothness",
+          "min": 0.0409,
+          "max": 0.2529,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "worst_compactness",
+          "label": "Worst Compactness",
+          "unit": "",
+          "group": "Worst",
+          "description": "FNA cell nuclei measurement: worst compactness",
+          "min": 0.0,
+          "max": 1.2641,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "worst_concavity",
+          "label": "Worst Concavity",
+          "unit": "",
+          "group": "Worst",
+          "description": "FNA cell nuclei measurement: worst concavity",
+          "min": 0.0,
+          "max": 1.5024,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "worst_concave_points",
+          "label": "Worst Concave Points",
+          "unit": "",
+          "group": "Worst",
+          "description": "FNA cell nuclei measurement: worst concave points",
+          "min": 0.0,
+          "max": 0.3492,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "worst_symmetry",
+          "label": "Worst Symmetry",
+          "unit": "",
+          "group": "Worst",
+          "description": "FNA cell nuclei measurement: worst symmetry",
+          "min": 0.055,
+          "max": 0.7653,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        },
+        {
+          "name": "worst_fractal_dimension",
+          "label": "Worst Fractal Dimension",
+          "unit": "",
+          "group": "Worst",
+          "description": "FNA cell nuclei measurement: worst fractal dimension",
+          "min": 0.0245,
+          "max": 0.238,
+          "step": 0.001,
+          "type": "number",
+          "options": []
+        }
+      ],
+      "feature_stats": {
+        "mean_radius": {
+          "mean": 14.1661,
+          "std": 3.5791,
+          "median": 13.34
+        },
+        "mean_texture": {
+          "mean": 19.4177,
+          "std": 4.2907,
+          "median": 18.9
+        },
+        "mean_perimeter": {
+          "mean": 92.2159,
+          "std": 24.7171,
+          "median": 86.18
+        },
+        "mean_area": {
+          "mean": 659.5782,
+          "std": 360.4187,
+          "median": 546.4
+        },
+        "mean_smoothness": {
+          "mean": 0.096,
+          "std": 0.0143,
+          "median": 0.0952
+        },
+        "mean_compactness": {
+          "mean": 0.1038,
+          "std": 0.0539,
+          "median": 0.0923
+        },
+        "mean_concavity": {
+          "mean": 0.0892,
+          "std": 0.0817,
+          "median": 0.0594
+        },
+        "mean_concave_points": {
+          "mean": 0.049,
+          "std": 0.0397,
+          "median": 0.0333
+        },
+        "mean_symmetry": {
+          "mean": 0.1815,
+          "std": 0.0276,
+          "median": 0.1799
+        },
+        "mean_fractal_dimension": {
+          "mean": 0.0627,
+          "std": 0.007,
+          "median": 0.0613
+        },
+        "radius_error": {
+          "mean": 0.4112,
+          "std": 0.2902,
+          "median": 0.3274
+        },
+        "texture_error": {
+          "mean": 1.2179,
+          "std": 0.5523,
+          "median": 1.139
+        },
+        "perimeter_error": {
+          "mean": 2.9116,
+          "std": 2.1231,
+          "median": 2.31
+        },
+        "area_error": {
+          "mean": 41.2791,
+          "std": 48.3842,
+          "median": 24.87
+        },
+        "smoothness_error": {
+          "mean": 0.0069,
+          "std": 0.0029,
+          "median": 0.0063
+        },
+        "compactness_error": {
+          "mean": 0.0253,
+          "std": 0.0176,
+          "median": 0.0202
+        },
+        "concavity_error": {
+          "mean": 0.032,
+          "std": 0.0317,
+          "median": 0.0259
+        },
+        "concave_points_error": {
+          "mean": 0.0117,
+          "std": 0.0063,
+          "median": 0.0109
+        },
+        "symmetry_error": {
+          "mean": 0.0204,
+          "std": 0.0083,
+          "median": 0.0187
+        },
+        "fractal_dimension_error": {
+          "mean": 0.0038,
+          "std": 0.0026,
+          "median": 0.0031
+        },
+        "worst_radius": {
+          "mean": 16.3515,
+          "std": 4.901,
+          "median": 14.92
+        },
+        "worst_texture": {
+          "mean": 25.9049,
+          "std": 6.0795,
+          "median": 25.48
+        },
+        "worst_perimeter": {
+          "mean": 107.8605,
+          "std": 34.176,
+          "median": 97.65
+        },
+        "worst_area": {
+          "mean": 890.5692,
+          "std": 582.3462,
+          "median": 683.4
+        },
+        "worst_smoothness": {
+          "mean": 0.1321,
+          "std": 0.0235,
+          "median": 0.1311
+        },
+        "worst_compactness": {
+          "mean": 0.2555,
+          "std": 0.1584,
+          "median": 0.2167
+        },
+        "worst_concavity": {
+          "mean": 0.2752,
+          "std": 0.2121,
+          "median": 0.2298
+        },
+        "worst_concave_points": {
+          "mean": 0.1155,
+          "std": 0.0668,
+          "median": 0.101
+        },
+        "worst_symmetry": {
+          "mean": 0.2914,
+          "std": 0.063,
+          "median": 0.2823
+        },
+        "worst_fractal_dimension": {
+          "mean": 0.0841,
+          "std": 0.0182,
+          "median": 0.0801
+        }
+      },
+      "presets": {
+        "normal": {
+          "mean_radius": 12.2,
+          "mean_texture": 17.5,
+          "mean_perimeter": 78.2,
+          "mean_area": 460.3,
+          "mean_smoothness": 0.09,
+          "mean_compactness": 0.073,
+          "mean_concavity": 0.037,
+          "mean_concave_points": 0.023,
+          "mean_symmetry": 0.172,
+          "mean_fractal_dimension": 0.061,
+          "radius_error": 0.26,
+          "texture_error": 1.13,
+          "perimeter_error": 1.9,
+          "area_error": 19.9,
+          "smoothness_error": 0.006,
+          "compactness_error": 0.016,
+          "concavity_error": 0.019,
+          "concave_points_error": 0.009,
+          "symmetry_error": 0.019,
+          "fractal_dimension_error": 0.003,
+          "worst_radius": 13.3,
+          "worst_texture": 22.9,
+          "worst_perimeter": 87.0,
+          "worst_area": 547.8,
+          "worst_smoothness": 0.123,
+          "worst_compactness": 0.171,
+          "worst_concavity": 0.142,
+          "worst_concave_points": 0.074,
+          "worst_symmetry": 0.269,
+          "worst_fractal_dimension": 0.077
+        },
+        "high_risk": {
+          "mean_radius": 17.4,
+          "mean_texture": 21.5,
+          "mean_perimeter": 114.3,
+          "mean_area": 940.5,
+          "mean_smoothness": 0.103,
+          "mean_compactness": 0.132,
+          "mean_concavity": 0.149,
+          "mean_concave_points": 0.086,
+          "mean_symmetry": 0.191,
+          "mean_fractal_dimension": 0.062,
+          "radius_error": 0.55,
+          "texture_error": 1.15,
+          "perimeter_error": 3.7,
+          "area_error": 59.6,
+          "smoothness_error": 0.006,
+          "compactness_error": 0.028,
+          "concavity_error": 0.037,
+          "concave_points_error": 0.014,
+          "symmetry_error": 0.018,
+          "fractal_dimension_error": 0.004,
+          "worst_radius": 20.9,
+          "worst_texture": 29.5,
+          "worst_perimeter": 139.3,
+          "worst_area": 1317.5,
+          "worst_smoothness": 0.144,
+          "worst_compactness": 0.355,
+          "worst_concavity": 0.413,
+          "worst_concave_points": 0.183,
+          "worst_symmetry": 0.311,
+          "worst_fractal_dimension": 0.087
+        }
+      },
+      "models": {
+        "svm": {
+          "algorithm": "svm",
+          "name": "Support Vector Machine (RBF)",
+          "short_name": "SVM",
+          "accuracy": 0.9737,
+          "precision": 1.0,
+          "recall": 0.9286,
+          "f1": 0.963,
+          "roc_auc": 0.9947,
+          "cv_roc_auc_mean": 0.9949,
+          "cv_roc_auc_std": 0.005,
+          "cv_f1_mean": 0.961,
+          "cv_f1_std": 0.0082,
+          "confusion_matrix": [
+            [
+              72,
+              0
+            ],
+            [
+              3,
+              39
+            ]
+          ]
+        },
+        "logistic_regression": {
+          "algorithm": "logistic_regression",
+          "name": "Logistic Regression",
+          "short_name": "Logistic Regression",
+          "accuracy": 0.9649,
+          "precision": 0.975,
+          "recall": 0.9286,
+          "f1": 0.9512,
+          "roc_auc": 0.996,
+          "cv_roc_auc_mean": 0.9958,
+          "cv_roc_auc_std": 0.0047,
+          "cv_f1_mean": 0.964,
+          "cv_f1_std": 0.0207,
+          "confusion_matrix": [
+            [
+              71,
+              1
+            ],
+            [
+              3,
+              39
+            ]
+          ]
+        },
+        "random_forest": {
+          "algorithm": "random_forest",
+          "name": "Random Forest",
+          "short_name": "Random Forest",
+          "accuracy": 0.9649,
+          "precision": 1.0,
+          "recall": 0.9048,
+          "f1": 0.95,
+          "roc_auc": 0.994,
+          "cv_roc_auc_mean": 0.9891,
+          "cv_roc_auc_std": 0.0067,
+          "cv_f1_mean": 0.9464,
+          "cv_f1_std": 0.0247,
+          "confusion_matrix": [
+            [
+              72,
+              0
+            ],
+            [
+              4,
+              38
+            ]
+          ]
+        },
+        "xgboost": {
+          "algorithm": "xgboost",
+          "name": "XGBoost",
+          "short_name": "XGBoost",
+          "accuracy": 0.9649,
+          "precision": 1.0,
+          "recall": 0.9048,
+          "f1": 0.95,
+          "roc_auc": 0.994,
+          "cv_roc_auc_mean": 0.9926,
+          "cv_roc_auc_std": 0.0048,
+          "cv_f1_mean": 0.9586,
+          "cv_f1_std": 0.0144,
+          "confusion_matrix": [
+            [
+              72,
+              0
+            ],
+            [
+              4,
+              38
+            ]
+          ]
+        }
+      }
+    }
+  }
+}

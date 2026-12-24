@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 import math
 from typing import Any
 
@@ -11,6 +12,8 @@ from backend.app.repositories.model_repository import ModelRepository, ResourceN
 from backend.app.schemas.prediction import (
     BatchPredictionRequest,
     ConsensusResult,
+    CounterfactualRequest,
+    FeatureContribution,
     FieldError,
     ModelPrediction,
     NotableFeature,
@@ -18,6 +21,18 @@ from backend.app.schemas.prediction import (
     PredictionResponseData,
     SensitivityRequest,
 )
+
+MODIFIABLE_FEATURES: dict[str, tuple[str, ...]] = {
+    "heart": ("trestbps", "chol", "thalach", "oldpeak", "fbs"),
+    "diabetes": ("glucose", "bmi", "blood_pressure", "insulin"),
+    "breast_cancer": (
+        "mean_radius",
+        "mean_perimeter",
+        "mean_area",
+        "mean_concavity",
+        "worst_radius",
+    ),
+}
 
 
 class FeatureValidationError(Exception):
@@ -42,6 +57,7 @@ class PredictionService:
 
     def __init__(self, repo: ModelRepository) -> None:
         self._repo = repo
+        self._sensitivity_cache: OrderedDict[tuple[Any, ...], dict[str, Any]] = OrderedDict()
 
     def predict(self, payload: PredictionRequest) -> PredictionResponseData:
         disease_meta = self._repo.get_disease(payload.disease)
@@ -151,12 +167,44 @@ class PredictionService:
 
         notable.sort(key=lambda item: abs(item.z_score), reverse=True)
 
+        # Model-agnostic per-patient feature contribution (batched perturbation vs training median)
+        cols = [s["name"] for s in specs]
+        perturbed_rows = []
+        for s in specs:
+            p_row = dict(ordered_row)
+            p_row[s["name"]] = stats[s["name"]]["median"]
+            perturbed_rows.append(p_row)
+        pert_df = pd.DataFrame(perturbed_rows, columns=cols)
+        pert_totals = [0.0] * len(specs)
+        for algo in target_algos:
+            pipe = self._repo.get_model(payload.disease, algo)
+            probs = pipe.predict_proba(pert_df)[:, 1]
+            for idx, pr in enumerate(probs):
+                pert_totals[idx] += float(pr)
+
+        contributions: list[FeatureContribution] = []
+        for idx, s in enumerate(specs):
+            fname = s["name"]
+            baseline_prob = pert_totals[idx] / len(target_algos)
+            impact = round(avg_prob - baseline_prob, 4)
+            contributions.append(
+                FeatureContribution(
+                    name=fname,
+                    label=s["label"],
+                    value=round(ordered_row[fname], 4),
+                    unit=s["unit"],
+                    impact=impact,
+                )
+            )
+        contributions.sort(key=lambda c: abs(c.impact), reverse=True)
+
         return PredictionResponseData(
             disease=payload.disease,
             disease_name=disease_meta["name"],
             consensus=consensus,
             predictions=predictions,
             notable_features=notable[:5],
+            feature_contributions=contributions[:6],
         )
 
     def sensitivity(self, payload: SensitivityRequest) -> dict[str, Any]:
@@ -198,6 +246,16 @@ class PredictionService:
         if errors:
             raise FeatureValidationError("Sensitivity base feature validation failed", errors)
 
+        cache_key = (
+            payload.disease,
+            payload.feature,
+            payload.steps,
+            tuple(sorted(ordered_base.items())),
+        )
+        if cache_key in self._sensitivity_cache:
+            self._sensitivity_cache.move_to_end(cache_key)
+            return self._sensitivity_cache[cache_key]
+
         min_v = float(target_spec["min"])
         max_v = float(target_spec["max"])
         if target_spec["type"] == "select" and target_spec.get("options"):
@@ -231,7 +289,7 @@ class PredictionService:
             point["consensus"] = round(total / len(algos), 4)
             points.append(point)
 
-        return {
+        result = {
             "disease": payload.disease,
             "feature": payload.feature,
             "label": target_spec["label"],
@@ -240,6 +298,10 @@ class PredictionService:
             "max": max_v,
             "points": points,
         }
+        self._sensitivity_cache[cache_key] = result
+        if len(self._sensitivity_cache) > 64:
+            self._sensitivity_cache.popitem(last=False)
+        return result
 
     def predict_batch(self, payload: BatchPredictionRequest) -> dict[str, Any]:
         disease_meta = self._repo.get_disease(payload.disease)
@@ -318,4 +380,92 @@ class PredictionService:
             "total_rows": len(results),
             "tier_counts": counts,
             "results": results,
+        }
+
+    def counterfactual(self, payload: CounterfactualRequest) -> dict[str, Any]:
+        disease_meta = self._repo.get_disease(payload.disease)
+        specs = disease_meta["feature_specs"]
+        spec_map = {s["name"]: s for s in specs}
+        cols = [s["name"] for s in specs]
+        algos = list(disease_meta["models"].keys())
+        normal_preset = disease_meta["presets"]["normal"]
+
+        base_row = {c: float(payload.features[c]) for c in cols if c in payload.features}
+        if len(base_row) != len(cols):
+            missing = [c for c in cols if c not in base_row]
+            raise FeatureValidationError(
+                "Missing required features for counterfactual analysis",
+                [FieldError(field=f"features.{c}", message="Missing field", code="missing_field") for c in missing[:5]],
+            )
+
+        def _consensus_batch(rows_list: list[dict[str, float]]) -> list[float]:
+            df = pd.DataFrame(rows_list, columns=cols)
+            totals = [0.0] * len(rows_list)
+            for algo in algos:
+                pipe = self._repo.get_model(payload.disease, algo)
+                probs = pipe.predict_proba(df)[:, 1]
+                for idx, p in enumerate(probs):
+                    totals[idx] += float(p)
+            return [round(t / len(algos), 4) for t in totals]
+
+        current_prob = _consensus_batch([base_row])[0]
+        modifiable = [f for f in MODIFIABLE_FEATURES.get(payload.disease, ()) if f in spec_map]
+
+        candidate_rows: list[dict[str, float]] = []
+        candidate_meta: list[tuple[str, float]] = []
+
+        for fname in modifiable:
+            cur_val = base_row[fname]
+            norm_val = float(normal_preset[fname])
+            if abs(cur_val - norm_val) < 1e-6:
+                continue
+            spec = spec_map[fname]
+            target_val = norm_val
+            if spec["type"] == "select" or spec["step"] >= 1:
+                target_val = round(target_val)
+            else:
+                decimals = 3 if spec["step"] <= 0.001 else 2 if spec["step"] <= 0.01 else 1
+                target_val = round(target_val, decimals)
+
+            # Only suggest moving toward the healthy baseline if it actually changes the value
+            if target_val == cur_val:
+                continue
+            mod_row = dict(base_row)
+            mod_row[fname] = target_val
+            candidate_rows.append(mod_row)
+            candidate_meta.append((fname, target_val))
+
+        suggestions: list[dict[str, Any]] = []
+        if candidate_rows:
+            probs = _consensus_batch(candidate_rows)
+            for (fname, target_val), new_prob in zip(candidate_meta, probs):
+                reduction = round(current_prob - new_prob, 4)
+                if reduction > 0.005:
+                    spec = spec_map[fname]
+                    suggestions.append(
+                        {
+                            "feature": fname,
+                            "label": spec["label"],
+                            "unit": spec["unit"],
+                            "current_value": base_row[fname],
+                            "target_value": target_val,
+                            "new_probability": new_prob,
+                            "risk_reduction": reduction,
+                        }
+                    )
+
+        suggestions.sort(key=lambda s: s["risk_reduction"], reverse=True)
+        top_suggestions = suggestions[:3]
+
+        combined_row = dict(base_row)
+        for s in top_suggestions:
+            combined_row[s["feature"]] = s["target_value"]
+        combined_prob = _consensus_batch([combined_row])[0] if top_suggestions else current_prob
+
+        return {
+            "disease": payload.disease,
+            "current_probability": current_prob,
+            "combined_probability": combined_prob,
+            "combined_features": combined_row,
+            "suggestions": top_suggestions,
         }

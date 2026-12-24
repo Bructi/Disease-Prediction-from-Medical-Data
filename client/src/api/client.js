@@ -1,5 +1,32 @@
 const API_BASE = '/api/v1'
 
+class LRUCache {
+  constructor(limit = 64) {
+    this.limit = limit
+    this.map = new Map()
+  }
+
+  get(key) {
+    if (!this.map.has(key)) return undefined
+    const val = this.map.get(key)
+    this.map.delete(key)
+    this.map.set(key, val)
+    return val
+  }
+
+  set(key, val) {
+    if (this.map.has(key)) this.map.delete(key)
+    this.map.set(key, val)
+    if (this.map.size > this.limit) {
+      const oldestKey = this.map.keys().next().value
+      this.map.delete(oldestKey)
+    }
+  }
+}
+
+const responseCache = new LRUCache(80)
+const inflightRequests = new Map()
+
 async function request(path, options = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
     headers: {
@@ -23,20 +50,45 @@ async function request(path, options = {}) {
   return payload
 }
 
+async function cachedCall(cacheKey, fetcher) {
+  const hit = responseCache.get(cacheKey)
+  if (hit !== undefined) return hit
+
+  if (inflightRequests.has(cacheKey)) {
+    return inflightRequests.get(cacheKey)
+  }
+
+  const promise = fetcher()
+    .then((data) => {
+      responseCache.set(cacheKey, data)
+      return data
+    })
+    .finally(() => {
+      inflightRequests.delete(cacheKey)
+    })
+
+  inflightRequests.set(cacheKey, promise)
+  return promise
+}
+
 export async function fetchHealth() {
   const res = await request('/health')
   return res.data
 }
 
 export async function fetchDiseases() {
-  const res = await request('/diseases')
-  return res.data
+  return cachedCall('diseases', async () => {
+    const res = await request('/diseases')
+    return res.data
+  })
 }
 
 export async function fetchBenchmarks(diseaseId) {
   const query = diseaseId ? `?disease=${encodeURIComponent(diseaseId)}` : ''
-  const res = await request(`/benchmarks${query}`)
-  return res.data
+  return cachedCall(`benchmarks:${diseaseId || 'all'}`, async () => {
+    const res = await request(`/benchmarks${query}`)
+    return res.data
+  })
 }
 
 export async function runPrediction({ disease, algorithm, features }) {
@@ -48,19 +100,25 @@ export async function runPrediction({ disease, algorithm, features }) {
 }
 
 export async function fetchSensitivity({ disease, feature, base_features, steps = 17 }) {
-  const res = await request('/sensitivity', {
-    method: 'POST',
-    body: JSON.stringify({ disease, feature, base_features, steps }),
+  const key = `sensitivity:${disease}:${feature}:${steps}:${JSON.stringify(base_features)}`
+  return cachedCall(key, async () => {
+    const res = await request('/sensitivity', {
+      method: 'POST',
+      body: JSON.stringify({ disease, feature, base_features, steps }),
+    })
+    return res.data
   })
-  return res.data
 }
 
 export async function fetchAnalytics({ disease, feature, yFeature }) {
   const params = new URLSearchParams({ disease })
   if (feature) params.set('feature', feature)
   if (yFeature) params.set('y_feature', yFeature)
-  const res = await request(`/analytics?${params.toString()}`)
-  return res.data
+  const qs = params.toString()
+  return cachedCall(`analytics:${qs}`, async () => {
+    const res = await request(`/analytics?${qs}`)
+    return res.data
+  })
 }
 
 export async function runBatchPrediction({ disease, algorithm, rows }) {
@@ -69,4 +127,22 @@ export async function runBatchPrediction({ disease, algorithm, rows }) {
     body: JSON.stringify({ disease, algorithm, rows }),
   })
   return res.data
+}
+
+export async function fetchCounterfactual({ disease, features }) {
+  const key = `counterfactual:${disease}:${JSON.stringify(features)}`
+  return cachedCall(key, async () => {
+    const res = await request('/counterfactual', {
+      method: 'POST',
+      body: JSON.stringify({ disease, features }),
+    })
+    return res.data
+  })
+}
+
+export async function fetchThresholds(diseaseId) {
+  return cachedCall(`thresholds:${diseaseId}`, async () => {
+    const res = await request(`/thresholds?disease=${encodeURIComponent(diseaseId)}`)
+    return res.data
+  })
 }

@@ -1,5 +1,21 @@
 import { useMemo, useState } from 'react'
-import { runBatchPrediction, runPrediction } from '../api/client'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  PolarAngleAxis,
+  PolarGrid,
+  Radar,
+  RadarChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { fetchCounterfactual, runBatchPrediction, runPrediction } from '../api/client'
 import { lookupWikipediaTerm } from '../api/glossary'
 
 const HISTORY_STORAGE_KEY = 'clinical_risk_history_v1'
@@ -180,6 +196,7 @@ export default function RiskAssessment({ diseases, onOpenGlossary }) {
     ...(diseases[0]?.presets?.normal || {}),
   }))
   const [result, setResult] = useState(null)
+  const [counterfactual, setCounterfactual] = useState(null)
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -213,6 +230,21 @@ export default function RiskAssessment({ diseases, onOpenGlossary }) {
     }
     return { coreSpecs: core, advancedSpecs: advanced }
   }, [disease])
+
+  const radarData = useMemo(() => {
+    if (!disease) return []
+    const norm = (val, spec) => {
+      const span = spec.max - spec.min
+      if (span <= 0) return 50
+      return Math.min(100, Math.max(0, Math.round(((Number(val) - spec.min) / span) * 100)))
+    }
+    return coreSpecs.map((spec) => ({
+      metric: spec.label.split(' (')[0],
+      Patient: norm(formValues[spec.name] ?? disease.presets.normal[spec.name], spec),
+      Healthy: norm(disease.presets.normal[spec.name], spec),
+      HighRisk: norm(disease.presets.high_risk[spec.name], spec),
+    }))
+  }, [disease, coreSpecs, formValues])
 
   if (!disease) return null
 
@@ -264,8 +296,17 @@ export default function RiskAssessment({ diseases, onOpenGlossary }) {
       })
       setResult(data)
       saveScenario(data, numericFeatures, labelTag, new Date().toISOString())
+
+      if (data.consensus.probability >= 0.35) {
+        fetchCounterfactual({ disease: targetDisease.id, features: numericFeatures })
+          .then((cf) => setCounterfactual(cf))
+          .catch(() => setCounterfactual(null))
+      } else {
+        setCounterfactual(null)
+      }
     } catch (err) {
       setError(err.message || 'Prediction request failed.')
+      setCounterfactual(null)
     } finally {
       setSubmitting(false)
     }
@@ -278,6 +319,7 @@ export default function RiskAssessment({ diseases, onOpenGlossary }) {
     setShowAdvanced(false)
     setFormValues(nextDisease ? { ...nextDisease.presets.normal } : {})
     setResult(null)
+    setCounterfactual(null)
     setError(null)
     setBatchResult(null)
     setBatchRows([])
@@ -615,24 +657,33 @@ export default function RiskAssessment({ diseases, onOpenGlossary }) {
                   </button>
                 </div>
                 {popover.loading ? (
-                  <p className="mt-1 text-[#7a7a7a]">Looking up definition...</p>
+                  <p className="mt-1 text-[#7a7a7a]">Looking up definition &amp; visual...</p>
                 ) : popover.error ? (
                   <p className="mt-1 text-[#d70015]">{popover.error}</p>
                 ) : (
-                  <>
-                    <p className="mt-1 leading-relaxed text-[#333333]">
-                      {popover.data.extract}
-                    </p>
-                    {onOpenGlossary ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenGlossary(popover.term)}
-                        className="mt-2 font-medium text-[#0066cc] hover:underline"
-                      >
-                        Open in Glossary &rarr;
-                      </button>
+                  <div className="mt-2 flex items-start gap-3">
+                    <div className="flex-1">
+                      <p className="leading-relaxed text-[#333333]">
+                        {popover.data.extract}
+                      </p>
+                      {onOpenGlossary ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenGlossary(popover.term)}
+                          className="mt-2 font-medium text-[#0066cc] hover:underline"
+                        >
+                          Open Visual &amp; Animation Guide &rarr;
+                        </button>
+                      ) : null}
+                    </div>
+                    {popover.data.media?.[0]?.url ? (
+                      <img
+                        src={popover.data.media[0].url}
+                        alt={popover.term}
+                        className="h-20 w-20 shrink-0 rounded-[10px] border border-[#e0e0e0] bg-white object-contain p-1"
+                      />
                     ) : null}
-                  </>
+                  </div>
                 )}
               </div>
             ) : null}
@@ -790,6 +841,81 @@ export default function RiskAssessment({ diseases, onOpenGlossary }) {
                     </div>
                   </div>
 
+                  {counterfactual && counterfactual.suggestions.length > 0 ? (
+                    <div className="rounded-[14px] border border-[#34c759]/35 bg-[#34c759]/8 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1b7a34]">
+                            How to Lower Risk
+                          </h3>
+                          <p className="mt-0.5 text-xs text-[#333333]">
+                            Adjusting modifiable vitals drops consensus risk to{' '}
+                            <strong className="tabular-nums text-[#1b7a34]">
+                              {(counterfactual.combined_probability * 100).toFixed(1)}%
+                            </strong>
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActivePreset('custom')
+                            setFormValues(counterfactual.combined_features)
+                            executePrediction(counterfactual.combined_features, 'improved')
+                          }}
+                          className="no-print shrink-0 rounded-full bg-[#1b7a34] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#156329]"
+                        >
+                          Apply &amp; Preview
+                        </button>
+                      </div>
+                      <ul className="mt-2.5 space-y-1 text-xs text-[#1d1d1f]">
+                        {counterfactual.suggestions.map((s) => (
+                          <li key={s.feature} className="flex items-center justify-between gap-2">
+                            <span>
+                              {s.label}: <span className="tabular-nums text-[#7a7a7a]">{s.current_value}</span> &rarr;{' '}
+                              <strong className="tabular-nums text-[#1b7a34]">
+                                {s.target_value} {s.unit}
+                              </strong>
+                            </span>
+                            <span className="tabular-nums font-medium text-[#1b7a34]">
+                              -{(s.risk_reduction * 100).toFixed(1)}%
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {result.feature_contributions && result.feature_contributions.length > 0 ? (
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#7a7a7a]">
+                        Why This Score? (Per-Patient Impact)
+                      </h3>
+                      <div className="mt-2 h-[180px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart
+                            data={result.feature_contributions.map((c) => ({
+                              label: c.label.split(' (')[0],
+                              impactPct: Number((c.impact * 100).toFixed(1)),
+                            }))}
+                            layout="vertical"
+                            margin={{ top: 4, right: 14, left: 16, bottom: 0 }}
+                          >
+                            <CartesianGrid stroke="#f0f0f0" strokeDasharray="3 3" />
+                            <XAxis type="number" tickFormatter={(v) => `${v > 0 ? '+' : ''}${v}%`} tick={{ fontSize: 10, fill: '#7a7a7a' }} tickLine={false} />
+                            <YAxis type="category" dataKey="label" width={105} tick={{ fontSize: 10, fill: '#333333' }} tickLine={false} />
+                            <ReferenceLine x={0} stroke="#1d1d1f" />
+                            <Tooltip formatter={(v) => [`${v > 0 ? '+' : ''}${v}%`, 'Risk Impact']} contentStyle={{ borderRadius: '10px', fontSize: '11px' }} />
+                            <Bar isAnimationActive={false} dataKey="impactPct" radius={[4, 4, 4, 4]}>
+                              {result.feature_contributions.map((c) => (
+                                <Cell key={c.name} fill={c.impact >= 0 ? '#ea2261' : '#0066cc'} />
+                              ))}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  ) : null}
+
                   <div>
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[#7a7a7a]">
                       Notable Feature Deviations (vs. Training Median)
@@ -817,6 +943,29 @@ export default function RiskAssessment({ diseases, onOpenGlossary }) {
                 statistical estimates and not a substitute for clinical diagnosis.
               </p>
             </div>
+
+            {radarData.length >= 3 ? (
+              <div className="no-print glass-card rounded-[18px] p-5">
+                <h3 className="text-sm font-semibold text-[#1d1d1f]">
+                  Patient Vitals Radar Profile
+                </h3>
+                <p className="text-[11px] text-[#7a7a7a]">
+                  Compares your current inputs against Healthy and High-Risk baselines (normalized %).
+                </p>
+                <div className="mt-2 h-[220px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RadarChart data={radarData}>
+                      <PolarGrid stroke="#e0e0e0" />
+                      <PolarAngleAxis dataKey="metric" tick={{ fontSize: 10, fill: '#333333' }} />
+                      <Radar isAnimationActive={false} name="Healthy" dataKey="Healthy" stroke="#34c759" fill="#34c759" fillOpacity={0.12} />
+                      <Radar isAnimationActive={false} name="High-Risk" dataKey="HighRisk" stroke="#ea2261" fill="#ea2261" fillOpacity={0.12} />
+                      <Radar isAnimationActive={false} name="Patient" dataKey="Patient" stroke="#0066cc" fill="#0066cc" fillOpacity={0.28} strokeWidth={2} />
+                      <Legend wrapperStyle={{ fontSize: '10px' }} />
+                    </RadarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            ) : null}
           </aside>
         </div>
       )}

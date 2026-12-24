@@ -14,7 +14,8 @@ from backend.app.api.v1.router import router as v1_router
 from backend.app.core.config import settings
 from backend.app.repositories.model_repository import ModelRepository, ResourceNotFoundError
 from backend.app.schemas.prediction import ErrorBody, ErrorEnvelope, FieldError
-from backend.app.services.prediction_service import FeatureValidationError
+from backend.app.services.benchmark_service import BenchmarkService
+from backend.app.services.prediction_service import FeatureValidationError, PredictionService
 
 
 def create_app(artifacts_dir: Path | None = None) -> FastAPI:
@@ -26,6 +27,8 @@ def create_app(artifacts_dir: Path | None = None) -> FastAPI:
         repo = ModelRepository(target_dir)
         repo.load()
         app.state.model_repo = repo
+        app.state.benchmark_service = BenchmarkService(repo)
+        app.state.prediction_service = PredictionService(repo)
         yield
 
     app = FastAPI(

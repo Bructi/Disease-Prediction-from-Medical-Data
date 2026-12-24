@@ -1,4 +1,4 @@
-"""Service layer for disease metadata and model benchmark queries."""
+"""Service layer for disease metadata, model benchmarks, and cached analytics."""
 
 from __future__ import annotations
 
@@ -7,9 +7,12 @@ from typing import Any
 
 import numpy as np
 from scipy.stats import gaussian_kde
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
+from sklearn.model_selection import train_test_split
 
 from backend.app.repositories.model_repository import ModelRepository
 from ml.datasets import DatasetBundle, load_dataset
+from ml.train import RANDOM_STATE
 
 
 @lru_cache(maxsize=4)
@@ -17,11 +20,54 @@ def _cached_dataset(disease_id: str) -> DatasetBundle:
     return load_dataset(disease_id)
 
 
+@lru_cache(maxsize=4)
+def _cached_correlations(disease_id: str) -> tuple[dict[str, float], list[str]]:
+    """Precompute O(F * N) feature-target correlations once per dataset."""
+    bundle = _cached_dataset(disease_id)
+    corrs = bundle.X.apply(lambda col: float(col.corr(bundle.y))).fillna(0.0)
+    corr_dict = {col: round(float(val), 3) for col, val in corrs.items()}
+    sorted_cols = list(corrs.abs().sort_values(ascending=False).index)
+    return corr_dict, sorted_cols
+
+
+def _grid_downsample(
+    points: list[tuple[float, float]],
+    x_min: float,
+    x_max: float,
+    y_min: float,
+    y_max: float,
+    grid_size: int = 16,
+    max_points: int = 80,
+) -> list[dict[str, float]]:
+    """O(N) 2D spatial grid bucketing to preserve distribution shape with minimal DOM nodes."""
+    if len(points) <= max_points:
+        return [{"x": round(px, 3), "y": round(py, 3)} for px, py in points]
+
+    x_span = x_max - x_min if x_max > x_min else 1.0
+    y_span = y_max - y_min if y_max > y_min else 1.0
+    seen_buckets: set[tuple[int, int]] = set()
+    sampled: list[dict[str, float]] = []
+
+    for px, py in points:
+        bx = min(grid_size - 1, max(0, int(((px - x_min) / x_span) * grid_size)))
+        by = min(grid_size - 1, max(0, int(((py - y_min) / y_span) * grid_size)))
+        bucket = (bx, by)
+        if bucket not in seen_buckets:
+            seen_buckets.add(bucket)
+            sampled.append({"x": round(px, 3), "y": round(py, 3)})
+            if len(sampled) >= max_points:
+                break
+
+    return sampled
+
+
 class BenchmarkService:
-    """Provides dataset schemas, presets, and evaluation benchmarks."""
+    """Provides dataset schemas, presets, evaluation benchmarks, and cached analytics."""
 
     def __init__(self, repo: ModelRepository) -> None:
         self._repo = repo
+        self._analytics_cache: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self._threshold_cache: dict[str, dict[str, Any]] = {}
 
     def get_health(self) -> dict[str, Any]:
         metrics = self._repo.metrics
@@ -85,21 +131,27 @@ class BenchmarkService:
         y_feature: str | None = None,
     ) -> dict[str, Any]:
         d = self._repo.get_disease(disease_id)
+        corr_dict, sorted_cols = _cached_correlations(disease_id)
+        spec_map = {s["name"]: s for s in d["feature_specs"]}
+
+        x_col = feature if feature in spec_map else sorted_cols[0]
+        y_col = (
+            y_feature
+            if y_feature in spec_map
+            else (sorted_cols[1] if len(sorted_cols) > 1 else sorted_cols[0])
+        )
+
+        cache_key = (disease_id, x_col, y_col)
+        if cache_key in self._analytics_cache:
+            return self._analytics_cache[cache_key]
+
         bundle = _cached_dataset(disease_id)
         X, y = bundle.X, bundle.y
 
-        corrs = X.apply(lambda col: float(col.corr(y))).fillna(0.0)
-        sorted_cols = list(corrs.abs().sort_values(ascending=False).index)
-
-        spec_map = {s["name"]: s for s in d["feature_specs"]}
-        x_col = feature if feature in spec_map else sorted_cols[0]
-        y_col = y_feature if y_feature in spec_map else (sorted_cols[1] if len(sorted_cols) > 1 else sorted_cols[0])
-
-        # 1. KDE density curve for x_col (Healthy vs Disease Risk)
         x_vals = X[x_col].dropna()
         x_min, x_max = float(x_vals.min()), float(x_vals.max())
         pad = (x_max - x_min) * 0.08 if x_max > x_min else 1.0
-        grid = np.linspace(x_min - pad, x_max + pad, 28)
+        grid = np.linspace(x_min - pad, x_max + pad, 24)
 
         healthy_x = X.loc[y == 0, x_col].dropna().to_numpy(dtype=float)
         risk_x = X.loc[y == 1, x_col].dropna().to_numpy(dtype=float)
@@ -132,30 +184,36 @@ class BenchmarkService:
                 "mean": round(float(np.mean(arr)), 3),
             }
 
-        # 2. Scatter sample for (x_col, y_col)
-        pair_df = X[[x_col, y_col]].dropna().copy()
-        pair_df["_y"] = y.loc[pair_df.index]
+        cols_to_select = [x_col] if x_col == y_col else [x_col, y_col]
+        pair_df = X[cols_to_select].dropna()
+        y_aligned = y.loc[pair_df.index]
+        x_series = pair_df[x_col]
+        y_series = x_series if x_col == y_col else pair_df[y_col]
+        y_min_val, y_max_val = float(y_series.min()), float(y_series.max())
 
-        def _sample_points(label_val: int) -> list[dict[str, float]]:
-            sub = pair_df[pair_df["_y"] == label_val]
-            if len(sub) > 140:
-                sub = sub.sample(n=140, random_state=42)
-            return [
-                {"x": round(float(r[x_col]), 3), "y": round(float(r[y_col]), 3)}
-                for _, r in sub.iterrows()
-            ]
+        healthy_pts = list(
+            zip(
+                x_series.loc[y_aligned == 0].to_numpy(dtype=float),
+                y_series.loc[y_aligned == 0].to_numpy(dtype=float),
+            )
+        )
+        risk_pts = list(
+            zip(
+                x_series.loc[y_aligned == 1].to_numpy(dtype=float),
+                y_series.loc[y_aligned == 1].to_numpy(dtype=float),
+            )
+        )
 
-        # 3. Top correlations with risk target
         top_corrs = [
             {
                 "name": col,
                 "label": spec_map[col]["label"],
-                "correlation": round(float(corrs[col]), 3),
+                "correlation": corr_dict[col],
             }
             for col in sorted_cols[:8]
         ]
 
-        return {
+        payload = {
             "disease": disease_id,
             "feature": x_col,
             "feature_label": spec_map[x_col]["label"],
@@ -169,8 +227,57 @@ class BenchmarkService:
                 "risk": _box_stats(risk_x),
             },
             "scatter": {
-                "healthy": _sample_points(0),
-                "risk": _sample_points(1),
+                "healthy": _grid_downsample(healthy_pts, x_min, x_max, y_min_val, y_max_val),
+                "risk": _grid_downsample(risk_pts, x_min, x_max, y_min_val, y_max_val),
             },
             "correlations": top_corrs,
         }
+
+        if len(self._analytics_cache) >= 128:
+            self._analytics_cache.pop(next(iter(self._analytics_cache)))
+        self._analytics_cache[cache_key] = payload
+        return payload
+
+    def get_thresholds(self, disease_id: str) -> dict[str, Any]:
+        if disease_id in self._threshold_cache:
+            return self._threshold_cache[disease_id]
+
+        d = self._repo.get_disease(disease_id)
+        bundle = _cached_dataset(disease_id)
+        _, X_test, _, y_test = train_test_split(
+            bundle.X,
+            bundle.y,
+            test_size=0.2,
+            stratify=bundle.y,
+            random_state=RANDOM_STATE,
+        )
+
+        thresholds = [round(0.20 + i * 0.05, 2) for i in range(13)]
+        algos = list(d["models"].keys())
+        by_algo: dict[str, list[dict[str, Any]]] = {}
+
+        for algo in algos:
+            pipe = self._repo.get_model(disease_id, algo)
+            probs = pipe.predict_proba(X_test)[:, 1]
+            rows = []
+            for th in thresholds:
+                preds = (probs >= th).astype(int)
+                rows.append(
+                    {
+                        "threshold": th,
+                        "accuracy": round(float(accuracy_score(y_test, preds)), 4),
+                        "precision": round(float(precision_score(y_test, preds, zero_division=0)), 4),
+                        "recall": round(float(recall_score(y_test, preds, zero_division=0)), 4),
+                        "f1": round(float(f1_score(y_test, preds, zero_division=0)), 4),
+                        "confusion_matrix": confusion_matrix(y_test, preds, labels=[0, 1]).tolist(),
+                    }
+                )
+            by_algo[algo] = rows
+
+        result = {
+            "disease": disease_id,
+            "thresholds": thresholds,
+            "models": by_algo,
+        }
+        self._threshold_cache[disease_id] = result
+        return result

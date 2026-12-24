@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchBenchmarks } from '../api/client'
+import { fetchBenchmarks, fetchThresholds } from '../api/client'
 
 function pct(val) {
   return `${(val * 100).toFixed(1)}%`
@@ -8,6 +8,8 @@ function pct(val) {
 export default function ModelBenchmarks({ diseases }) {
   const [selectedDiseaseId, setSelectedDiseaseId] = useState(diseases[0]?.id || 'heart')
   const [benchmark, setBenchmark] = useState(null)
+  const [thresholdData, setThresholdData] = useState(null)
+  const [thresholdIdx, setThresholdIdx] = useState(6) // 0.50 default
   const [selectedAlgo, setSelectedAlgo] = useState('xgboost')
   const [error, setError] = useState(null)
 
@@ -16,16 +18,22 @@ export default function ModelBenchmarks({ diseases }) {
   function handleSelectDisease(nextId) {
     if (nextId === selectedDiseaseId) return
     setBenchmark(null)
+    setThresholdData(null)
+    setThresholdIdx(6)
     setError(null)
     setSelectedDiseaseId(nextId)
   }
 
   useEffect(() => {
     let active = true
-    fetchBenchmarks(selectedDiseaseId)
-      .then((data) => {
+    Promise.all([
+      fetchBenchmarks(selectedDiseaseId),
+      fetchThresholds(selectedDiseaseId).catch(() => null),
+    ])
+      .then(([data, th]) => {
         if (!active) return
         setBenchmark(data)
+        setThresholdData(th)
         setSelectedAlgo(data.best_algorithm || 'xgboost')
       })
       .catch((err) => {
@@ -42,6 +50,8 @@ export default function ModelBenchmarks({ diseases }) {
   }, [benchmark])
 
   const activeModel = benchmark?.models?.[selectedAlgo] || modelRows[0]
+  const thresholdList = thresholdData?.models?.[activeModel?.algorithm] || []
+  const tunedMetrics = thresholdList[thresholdIdx] || null
 
   return (
     <div className="space-y-6">
@@ -71,11 +81,11 @@ export default function ModelBenchmarks({ diseases }) {
       </section>
 
       {loading ? (
-        <div className="rounded-[18px] bg-[#ffffff] p-10 text-center text-sm text-[#7a7a7a]">
+        <div className="glass-card rounded-[18px] p-10 text-center text-sm text-[#7a7a7a]">
           Loading benchmark metrics...
         </div>
       ) : error ? (
-        <div className="rounded-[18px] bg-[#ffffff] p-5 text-sm text-[#d70015]">
+        <div className="glass-card rounded-[18px] p-5 text-sm text-[#d70015]">
           {error}
         </div>
       ) : benchmark ? (
@@ -182,40 +192,93 @@ export default function ModelBenchmarks({ diseases }) {
 
           {activeModel ? (
             <section className="glass-card rounded-[18px] p-6">
-              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                <h3 className="text-base font-semibold text-[#1d1d1f]">
-                  Test Set Confusion Matrix — {activeModel.name}
-                </h3>
-                <span className="text-xs text-[#7a7a7a]">
-                  Click any row above to inspect its confusion matrix
-                </span>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="text-base font-semibold text-[#1d1d1f]">
+                    Decision Threshold Tuner &amp; Confusion Matrix — {activeModel.name}
+                  </h3>
+                  <p className="text-xs text-[#7a7a7a]">
+                    Lower the threshold to catch more true disease cases (higher Recall); raise it to reduce false alarms.
+                  </p>
+                </div>
+                {thresholdList.length > 0 ? (
+                  <div className="flex items-center gap-3 rounded-full bg-[#f5f5f7] px-4 py-2">
+                    <span className="text-xs font-medium text-[#1d1d1f]">Threshold:</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={thresholdList.length - 1}
+                      value={thresholdIdx}
+                      onChange={(e) => setThresholdIdx(Number(e.target.value))}
+                      className="h-1.5 w-32 cursor-pointer accent-[#0066cc]"
+                    />
+                    <span className="tabular-nums text-xs font-semibold text-[#0066cc]">
+                      {Math.round((tunedMetrics?.threshold ?? 0.5) * 100)}%
+                    </span>
+                  </div>
+                ) : null}
               </div>
-              <div className="mt-4 grid max-w-md grid-cols-2 gap-3 text-center">
-                <div className="rounded-[11px] bg-[#34c759]/10 p-4">
-                  <p className="text-xs font-medium text-[#1b7a34]">True Negative (TN)</p>
-                  <p className="tabular-nums mt-1 text-2xl font-semibold text-[#1d1d1f]">
-                    {activeModel.confusion_matrix[0][0]}
-                  </p>
+
+              {tunedMetrics ? (
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-[11px] bg-[#fafafc] px-3.5 py-2.5 text-xs">
+                    <span className="text-[#7a7a7a]">Accuracy</span>
+                    <p className="tabular-nums mt-0.5 text-base font-semibold text-[#1d1d1f]">
+                      {pct(tunedMetrics.accuracy)}
+                    </p>
+                  </div>
+                  <div className="rounded-[11px] bg-[#fafafc] px-3.5 py-2.5 text-xs">
+                    <span className="text-[#7a7a7a]">Precision</span>
+                    <p className="tabular-nums mt-0.5 text-base font-semibold text-[#1d1d1f]">
+                      {pct(tunedMetrics.precision)}
+                    </p>
+                  </div>
+                  <div className="rounded-[11px] bg-[#fafafc] px-3.5 py-2.5 text-xs">
+                    <span className="text-[#7a7a7a]">Recall (Sensitivity)</span>
+                    <p className="tabular-nums mt-0.5 text-base font-semibold text-[#0066cc]">
+                      {pct(tunedMetrics.recall)}
+                    </p>
+                  </div>
+                  <div className="rounded-[11px] bg-[#fafafc] px-3.5 py-2.5 text-xs">
+                    <span className="text-[#7a7a7a]">F1 Score</span>
+                    <p className="tabular-nums mt-0.5 text-base font-semibold text-[#1d1d1f]">
+                      {pct(tunedMetrics.f1)}
+                    </p>
+                  </div>
                 </div>
-                <div className="rounded-[11px] bg-[#ff9500]/10 p-4">
-                  <p className="text-xs font-medium text-[#b25000]">False Positive (FP)</p>
-                  <p className="tabular-nums mt-1 text-2xl font-semibold text-[#1d1d1f]">
-                    {activeModel.confusion_matrix[0][1]}
-                  </p>
-                </div>
-                <div className="rounded-[11px] bg-[#ff3b30]/10 p-4">
-                  <p className="text-xs font-medium text-[#d70015]">False Negative (FN)</p>
-                  <p className="tabular-nums mt-1 text-2xl font-semibold text-[#1d1d1f]">
-                    {activeModel.confusion_matrix[1][0]}
-                  </p>
-                </div>
-                <div className="rounded-[11px] bg-[#34c759]/10 p-4">
-                  <p className="text-xs font-medium text-[#1b7a34]">True Positive (TP)</p>
-                  <p className="tabular-nums mt-1 text-2xl font-semibold text-[#1d1d1f]">
-                    {activeModel.confusion_matrix[1][1]}
-                  </p>
-                </div>
-              </div>
+              ) : null}
+
+              {(() => {
+                const cm = tunedMetrics?.confusion_matrix || activeModel.confusion_matrix
+                return (
+                  <div className="mt-4 grid max-w-md grid-cols-2 gap-3 text-center">
+                    <div className="rounded-[11px] bg-[#34c759]/10 p-4">
+                      <p className="text-xs font-medium text-[#1b7a34]">True Negative (TN)</p>
+                      <p className="tabular-nums mt-1 text-2xl font-semibold text-[#1d1d1f]">
+                        {cm[0][0]}
+                      </p>
+                    </div>
+                    <div className="rounded-[11px] bg-[#ff9500]/10 p-4">
+                      <p className="text-xs font-medium text-[#b25000]">False Positive (FP)</p>
+                      <p className="tabular-nums mt-1 text-2xl font-semibold text-[#1d1d1f]">
+                        {cm[0][1]}
+                      </p>
+                    </div>
+                    <div className="rounded-[11px] bg-[#ff3b30]/10 p-4">
+                      <p className="text-xs font-medium text-[#d70015]">False Negative (FN)</p>
+                      <p className="tabular-nums mt-1 text-2xl font-semibold text-[#1d1d1f]">
+                        {cm[1][0]}
+                      </p>
+                    </div>
+                    <div className="rounded-[11px] bg-[#34c759]/10 p-4">
+                      <p className="text-xs font-medium text-[#1b7a34]">True Positive (TP)</p>
+                      <p className="tabular-nums mt-1 text-2xl font-semibold text-[#1d1d1f]">
+                        {cm[1][1]}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })()}
             </section>
           ) : null}
         </>

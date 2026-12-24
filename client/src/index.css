@@ -45,6 +45,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.recharts-wrapper:focus,
+.recharts-wrapper *:focus,
+.recharts-surface:focus {
+  outline: none !important;
+}
+
 @media print {
   body {
     background: #ffffff !important;

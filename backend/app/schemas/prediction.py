@@ -32,6 +32,13 @@ class BatchPredictionRequest(BaseModel):
     rows: list[dict[str, float]] = Field(..., min_length=1, max_length=500)
 
 
+class CounterfactualRequest(BaseModel):
+    """Patient features for finding actionable risk-reduction changes."""
+
+    disease: str = Field(..., min_length=1)
+    features: dict[str, float] = Field(...)
+
+
 class ModelPrediction(BaseModel):
     """Single model prediction output."""
 
@@ -66,6 +73,16 @@ class NotableFeature(BaseModel):
     z_score: float
 
 
+class FeatureContribution(BaseModel):
+    """Model-agnostic per-patient risk contribution (delta vs. training median)."""
+
+    name: str
+    label: str
+    value: float
+    unit: str
+    impact: float
+
+
 class PredictionResponseData(BaseModel):
     """Structured prediction payload returned inside `{ data }`."""
 
@@ -74,6 +91,7 @@ class PredictionResponseData(BaseModel):
     consensus: ConsensusResult
     predictions: list[ModelPrediction]
     notable_features: list[NotableFeature]
+    feature_contributions: list[FeatureContribution] = Field(default_factory=list)
 
 
 class FieldError(BaseModel):

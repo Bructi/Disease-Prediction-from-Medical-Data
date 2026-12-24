@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from backend.app.repositories.model_repository import ModelRepository
 from backend.app.schemas.prediction import (
     BatchPredictionRequest,
+    CounterfactualRequest,
     DataEnvelope,
     PredictionRequest,
     SensitivityRequest,
@@ -21,16 +22,12 @@ def get_repo(request: Request) -> ModelRepository:
     return request.app.state.model_repo
 
 
-def get_benchmark_service(
-    repo: ModelRepository = Depends(get_repo),
-) -> BenchmarkService:
-    return BenchmarkService(repo)
+def get_benchmark_service(request: Request) -> BenchmarkService:
+    return request.app.state.benchmark_service
 
 
-def get_prediction_service(
-    repo: ModelRepository = Depends(get_repo),
-) -> PredictionService:
-    return PredictionService(repo)
+def get_prediction_service(request: Request) -> PredictionService:
+    return request.app.state.prediction_service
 
 
 @router.get("/health", response_model=DataEnvelope)
@@ -67,6 +64,14 @@ def get_analytics(
     return DataEnvelope(data=service.get_analytics(disease, feature, y_feature))
 
 
+@router.get("/thresholds", response_model=DataEnvelope)
+def get_thresholds(
+    disease: str = Query(..., description="Disease ID: heart, diabetes, or breast_cancer"),
+    service: BenchmarkService = Depends(get_benchmark_service),
+) -> DataEnvelope:
+    return DataEnvelope(data=service.get_thresholds(disease))
+
+
 @router.post("/predictions", response_model=DataEnvelope)
 def create_prediction(
     payload: PredictionRequest,
@@ -90,3 +95,11 @@ def create_batch_prediction(
     service: PredictionService = Depends(get_prediction_service),
 ) -> DataEnvelope:
     return DataEnvelope(data=service.predict_batch(payload))
+
+
+@router.post("/counterfactual", response_model=DataEnvelope)
+def create_counterfactual(
+    payload: CounterfactualRequest,
+    service: PredictionService = Depends(get_prediction_service),
+) -> DataEnvelope:
+    return DataEnvelope(data=service.counterfactual(payload))

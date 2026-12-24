@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Area,
   AreaChart,
@@ -66,6 +66,89 @@ const CHART_CARDS = [
       'Curves hugging top-left (ROC) and top-right (PR) catch more true cases with fewer false alarms.',
   },
 ]
+
+function LazyChartSection({ children, minHeight = 220 }) {
+  const ref = useRef(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    if (visible) return
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisible(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '180px' }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [visible])
+
+  return (
+    <div ref={ref} style={{ minHeight }}>
+      {visible ? children : null}
+    </div>
+  )
+}
+
+const StaticScoreBarCard = memo(function StaticScoreBarCard({ barData }) {
+  return (
+    <section className="glass-card rounded-[18px] p-6 lg:col-span-5">
+      <h2 className="text-[18px] font-semibold tracking-[-0.2px] text-[#1d1d1f]">
+        Model Score Comparison
+      </h2>
+      <p className="text-xs text-[#7a7a7a]">
+        Grouped comparison of Accuracy, F1, and ROC-AUC (%).
+      </p>
+      <div className="mt-4 h-[310px] w-full">
+        {barData.length > 0 ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={barData}
+              margin={{ top: 10, right: 8, left: -14, bottom: 4 }}
+            >
+              <CartesianGrid stroke="#f0f0f0" strokeDasharray="3 3" />
+              <XAxis
+                dataKey="name"
+                tick={{ fontSize: 11, fill: '#333333' }}
+                tickLine={false}
+              />
+              <YAxis
+                domain={[50, 100]}
+                tickFormatter={(v) => `${v}%`}
+                tick={{ fontSize: 11, fill: '#7a7a7a' }}
+                tickLine={false}
+              />
+              <Tooltip
+                formatter={(val) => [`${val}%`]}
+                contentStyle={{
+                  borderRadius: '11px',
+                  border: '1px solid #e0e0e0',
+                  fontSize: '12px',
+                }}
+              />
+              <Legend wrapperStyle={{ fontSize: '11px' }} />
+              <Bar isAnimationActive={false} dataKey="Accuracy" fill="#5856d6" radius={[5, 5, 0, 0]} />
+              <Bar isAnimationActive={false} dataKey="F1" fill="#34c759" radius={[5, 5, 0, 0]} />
+              <Bar isAnimationActive={false} dataKey="ROC-AUC" fill="#0066cc" radius={[5, 5, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="rounded-[12px] bg-[#f5f5f7] p-10 text-center text-xs text-[#7a7a7a]">
+            Loading model scores...
+          </div>
+        )}
+      </div>
+    </section>
+  )
+})
 
 export default function VisualTrends({ diseases }) {
   const [selectedDiseaseId, setSelectedDiseaseId] = useState(diseases[0]?.id || 'heart')
@@ -354,6 +437,7 @@ export default function VisualTrends({ diseases }) {
                           stroke={s.color}
                           strokeWidth={s.width}
                           dot={false}
+                          isAnimationActive={false}
                           activeDot={{ r: 5 }}
                         />
                       ))}
@@ -391,56 +475,11 @@ export default function VisualTrends({ diseases }) {
           </div>
         </section>
 
-        <section className="glass-card rounded-[18px] p-6 lg:col-span-5">
-          <h2 className="text-[18px] font-semibold tracking-[-0.2px] text-[#1d1d1f]">
-            Model Score Comparison
-          </h2>
-          <p className="text-xs text-[#7a7a7a]">
-            Grouped comparison of Accuracy, F1, and ROC-AUC (%).
-          </p>
-          <div className="mt-4 h-[310px] w-full">
-            {barData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={barData}
-                  margin={{ top: 10, right: 8, left: -14, bottom: 4 }}
-                >
-                  <CartesianGrid stroke="#f0f0f0" strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="name"
-                    tick={{ fontSize: 11, fill: '#333333' }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    domain={[50, 100]}
-                    tickFormatter={(v) => `${v}%`}
-                    tick={{ fontSize: 11, fill: '#7a7a7a' }}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    formatter={(val) => [`${val}%`]}
-                    contentStyle={{
-                      borderRadius: '11px',
-                      border: '1px solid #e0e0e0',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '11px' }} />
-                  <Bar dataKey="Accuracy" fill="#5856d6" radius={[5, 5, 0, 0]} />
-                  <Bar dataKey="F1" fill="#34c759" radius={[5, 5, 0, 0]} />
-                  <Bar dataKey="ROC-AUC" fill="#0066cc" radius={[5, 5, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="rounded-[12px] bg-[#f5f5f7] p-10 text-center text-xs text-[#7a7a7a]">
-                Loading model scores...
-              </div>
-            )}
-          </div>
-        </section>
+        <StaticScoreBarCard barData={barData} />
       </div>
 
-      {/* Interactive Single-Focus Statistical Explorer (Crystal Clear at Any Size) */}
+      {/* Interactive Single-Focus Statistical Explorer (Lazy-Mounted for Smooth 60fps) */}
+      <LazyChartSection minHeight={310}>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <section className="glass-card rounded-[18px] p-5">
           <h2 className="text-[16px] font-semibold text-[#1d1d1f]">
@@ -458,8 +497,8 @@ export default function VisualTrends({ diseases }) {
                   <YAxis tick={{ fontSize: 10, fill: '#7a7a7a' }} tickLine={false} />
                   <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '11px' }} />
                   <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <Area type="monotone" dataKey="healthy" name="Healthy" stroke="#0066cc" fill="#0066cc" fillOpacity={0.22} />
-                  <Area type="monotone" dataKey="risk" name="Disease Risk" stroke="#ea2261" fill="#ea2261" fillOpacity={0.22} />
+                  <Area isAnimationActive={false} type="monotone" dataKey="healthy" name="Healthy" stroke="#0066cc" fill="#0066cc" fillOpacity={0.22} />
+                  <Area isAnimationActive={false} type="monotone" dataKey="risk" name="Disease Risk" stroke="#ea2261" fill="#ea2261" fillOpacity={0.22} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
@@ -516,8 +555,8 @@ export default function VisualTrends({ diseases }) {
                   <ZAxis range={[36, 36]} />
                   <Tooltip cursor={{ strokeDasharray: '3 3' }} contentStyle={{ borderRadius: '10px', fontSize: '11px' }} />
                   <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <Scatter name="Healthy" data={analytics.scatter.healthy} fill="#0066cc" fillOpacity={0.65} />
-                  <Scatter name="Disease Risk" data={analytics.scatter.risk} fill="#ea2261" fillOpacity={0.65} />
+                  <Scatter isAnimationActive={false} name="Healthy" data={analytics.scatter.healthy} fill="#0066cc" fillOpacity={0.65} />
+                  <Scatter isAnimationActive={false} name="Disease Risk" data={analytics.scatter.risk} fill="#ea2261" fillOpacity={0.65} />
                 </ScatterChart>
               </ResponsiveContainer>
             ) : (
@@ -548,7 +587,7 @@ export default function VisualTrends({ diseases }) {
                   <YAxis type="category" dataKey="label" width={110} tick={{ fontSize: 10, fill: '#333333' }} tickLine={false} />
                   <ReferenceLine x={0} stroke="#1d1d1f" />
                   <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '11px' }} />
-                  <Bar dataKey="correlation" name="Correlation (r)" radius={[4, 4, 4, 4]}>
+                  <Bar isAnimationActive={false} dataKey="correlation" name="Correlation (r)" radius={[4, 4, 4, 4]}>
                     {analytics.correlations.map((entry) => (
                       <Cell
                         key={entry.name}
@@ -566,7 +605,9 @@ export default function VisualTrends({ diseases }) {
           </div>
         </section>
       </div>
+      </LazyChartSection>
 
+      <LazyChartSection minHeight={260}>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <section className="glass-card rounded-[18px] p-5">
           <h2 className="text-[16px] font-semibold text-[#1d1d1f]">
@@ -646,6 +687,7 @@ export default function VisualTrends({ diseases }) {
           </div>
         </section>
       </div>
+      </LazyChartSection>
 
       {/* Compact Diagnostic Plots with Click-to-Zoom Lightbox */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

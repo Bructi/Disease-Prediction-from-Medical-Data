@@ -134,11 +134,16 @@ def test_analytics_endpoint(client):
     assert data["disease"] == "heart"
     assert data["feature"] == "age"
     assert data["y_feature"] == "chol"
-    assert len(data["kde_series"]) == 28
+    assert len(data["kde_series"]) == 24
     assert "healthy" in data["summary_stats"]
     assert "risk" in data["summary_stats"]
     assert len(data["scatter"]["healthy"]) > 0
     assert len(data["correlations"]) == 8
+
+    # Regression: x_feature == y_feature must not fail with duplicate column selection
+    same_col = client.get("/api/v1/analytics?disease=heart&feature=age&y_feature=age")
+    assert same_col.status_code == 200
+    assert len(same_col.json()["data"]["scatter"]["healthy"]) > 0
 
 
 def test_batch_prediction_endpoint(client):
@@ -158,3 +163,26 @@ def test_batch_prediction_endpoint(client):
     assert data["total_rows"] == 2
     assert len(data["results"]) == 2
     assert sum(data["tier_counts"].values()) == 2
+
+
+def test_counterfactual_endpoint(client):
+    diseases_res = client.get("/api/v1/diseases").json()["data"]
+    diabetes = next(d for d in diseases_res if d["id"] == "diabetes")
+
+    res = client.post(
+        "/api/v1/counterfactual",
+        json={"disease": "diabetes", "features": diabetes["presets"]["high_risk"]},
+    )
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["combined_probability"] <= data["current_probability"]
+    assert len(data["suggestions"]) > 0
+
+
+def test_thresholds_endpoint(client):
+    res = client.get("/api/v1/thresholds?disease=heart")
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["disease"] == "heart"
+    assert len(data["thresholds"]) == 13
+    assert len(data["models"]["xgboost"]) == 13
